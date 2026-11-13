@@ -48,8 +48,19 @@ THE SOFTWARE.
 vsg::AmbientLight* ambLight;
 vsg::DirectionalLight* dirLight;
 bool overcast= true;
-float maxALight= .2;
-float maxDLight= .8;
+float maxALight= .1;
+float maxDLight= .9;
+
+void setOvercast(bool o)
+{
+	if (overcast= o) {
+		maxALight= .5;
+		maxDLight= .5;
+	} else {
+		maxALight= .1;
+		maxDLight= .9;
+	}
+}
 
 void initSim(vsg::ref_ptr<vsg::Group>& root)
 {
@@ -63,14 +74,11 @@ void initSim(vsg::ref_ptr<vsg::Group>& root)
 	dLight->intensity= .6;
 	dLight->direction.set(0,.6,-.8);
 	dLight->angleSubtended= .009;
-	if (overcast) {
-		maxALight= .5;
-		maxDLight= .5;
-	} else {
+	setOvercast(overcast);
+	if (!overcast)
 //		dLight->shadowSettings= vsg::HardShadows::create(3);
-//		dLight->shadowSettings= vsg::SoftShadows::create(3,.05);
-		dLight->shadowSettings= vsg::PercentageCloserSoftShadows::create(3);
-	}
+		dLight->shadowSettings= vsg::SoftShadows::create(2,.05);
+//		dLight->shadowSettings= vsg::PercentageCloserSoftShadows::create(2);
 	root->addChild(dLight);
 	dirLight= dLight.get();
 	if (!timeTable) {
@@ -371,6 +379,7 @@ void updateSim(double dt, vsg::ref_ptr<vsg::Group>& root, vsg::ref_ptr<vsg::View
 			mstsRoute->activityName.clear();
 			if (mstsRoute->createSkyBox())
 				railCars->addChild(mstsRoute->skyBoxSwitch);
+			setOvercast(mstsRoute->weather);
 			auto cr= viewer->compileManager->compile(railCars);
 			updateViewer(*viewer,cr);
 			root->addChild(railCars);
@@ -395,6 +404,8 @@ void updateSim(double dt, vsg::ref_ptr<vsg::Group>& root, vsg::ref_ptr<vsg::View
 		}
 		if (mstsRoute)
 			TSGuiData::instance().loadActivityList();
+		if (mstsRoute && !overcast)
+			mstsRoute->skyImage= "daysky.ace";
 	}
 }
 
@@ -423,8 +434,13 @@ int main(int argc, char** argv)
 	options->add(MstsTerrainReader::create());
 //	vsg::Logger::instance()->level= vsg::Logger::LOGGER_DEBUG;;
 	vsg::Logger::instance()->level= vsg::Logger::LOGGER_OFF;
-	if (arguments.read({"--shadows", "-s"}))
+	if (arguments.read({"--shadows", "-s"})) {
 		overcast= false;
+		auto df= vsg::DeviceFeatures::create();
+		windowTraits->deviceFeatures= df;
+		df->get().samplerAnisotropy= VK_TRUE;
+		df->get().depthClamp= VK_TRUE;
+	}
 
 	auto scene= vsg::Group::create();
 	listener.init();
@@ -438,6 +454,11 @@ int main(int argc, char** argv)
 		argc--;
 		argv++;
 		startLocation= parseFile(fname,scene,argc,argv);
+		if (mstsRoute && !overcast) {
+			mstsRoute->skyImage= "daysky.ace";
+			if (mstsRoute->createSkyBox())
+				scene->addChild(mstsRoute->skyBoxSwitch);
+		}
 	}
 	if (scene->children.empty())
 		TSGuiData::instance().loadRouteList();
@@ -485,9 +506,9 @@ int main(int argc, char** argv)
         auto renderGraph= vsg::RenderGraph::create(window);
         commandGraph->addChild(renderGraph);
         auto view= vsg::View::create(camera);
-	view->viewDependentState->maxShadowDistance= 1e4;
+	view->viewDependentState->maxShadowDistance= 800;
 	view->viewDependentState->shadowMapBias= .005;
-	view->viewDependentState->lambda= .5;
+	view->viewDependentState->lambda= .8;
         view->addChild(scene);
         renderGraph->addChild(view);
 	renderGraph->setClearValues(vsg::vec4(.4,.4,.4,1));

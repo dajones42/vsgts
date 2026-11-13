@@ -46,8 +46,13 @@ void MSTSRoute::loadModels(Tile* tile)
 		return;
 	scoped_lock lock {loadMutex};
 	tile->models= vsg::Group::create();
+	auto noShadowModels= vsg::Group::create();
+	auto noShadowSwitch= vsg::Switch::create();
+	tile->models->addChild(noShadowSwitch);
+	noShadowSwitch->addChild((vsg::Mask)0x2,noShadowModels);
 	float x0= 2048*(float)(tile->x-centerTX);
 	float z0= 2048*(float)(tile->z-centerTZ);
+//	map<long,int> flagCount;
 	char buf[100];
 	sprintf(buf,"w%+6.6d%+6.6d.w",tile->x,tile->z);
 	string path= worldDir+dirSep+buf;
@@ -96,6 +101,10 @@ void MSTSRoute::loadModels(Tile* tile)
 			MSTSFileNode* qdir= next->children->find("QDirection");
 			if (pos==NULL || qdir==NULL)
 				continue;
+			long staticFlags= strtol(next->get("StaticFlags")->get(0)->c_str(),NULL,16);
+//			flagCount[staticFlags]++;
+			// 0x2000 round shadow, 0x4000 rect shadow, 0x8000 tree line shadow, 0x10000 dynamic shadow
+			// 0x40000 terrain, 0x80000 animate, 0x200000 global
 			vsg::ref_ptr<vsg::Node> model;
 			if (*(node->value)=="TrackObj" && file!=NULL) {
 				Track::SwVertex* swVertex= NULL;
@@ -126,7 +135,7 @@ void MSTSRoute::loadModels(Tile* tile)
 				model= makeTransfer(next,
 				  file->getChild(0)->value,tile,pos,qdir);
 				if (model)
-					tile->models->addChild(model);
+					noShadowModels->addChild(model);
 				continue;
 			} else if (*(node->value)=="Forest") {
 				model= makeForest(next,tile,pos,qdir);
@@ -174,7 +183,13 @@ void MSTSRoute::loadModels(Tile* tile)
 			auto mt= vsg::MatrixTransform::create();
 			mt->matrix= vsg::dmat4(1,0,0,0, 0,0,1,0, 0,1,0,0, x,y,z,1) * vsg::rotate(q);
 			mt->addChild(model);
-			tile->models->addChild(mt);
+			if (!shadowAll && (staticFlags&0x1e000)==0) {
+//				fprintf(stderr,"no shadow %ld %s %s\n",
+//				  staticFlags,node->value->c_str(),file->get(0)->c_str());
+				noShadowModels->addChild(mt);
+			} else {
+				tile->models->addChild(mt);
+			}
 		}
 	} catch (const char* msg) {
 		//fprintf(stderr,"loadModels caught %s %s\n",msg,path.c_str());
@@ -183,6 +198,10 @@ void MSTSRoute::loadModels(Tile* tile)
 		//  error.what(),path.c_str());
 	}
 	}
+//	std::cerr<<"load models "<<path<<" "<<tile->models->children.size()<<" "<<
+//	  noShadowModels->children.size()<<"\n";
+//	for (auto i: flagCount)
+//		std::cerr<<" "<<std::hex<<i.first<<" "<<std::dec<<i.second<<"\n";
 	makeWater(tile,waterLevelDelta-1,"waterbot.ace",0);
 	makeWater(tile,waterLevelDelta-.5,"watermid.ace",1);
 	makeWater(tile,waterLevelDelta,"watertop.ace",2);
@@ -881,7 +900,7 @@ vsg::ref_ptr<vsg::Node> MSTSRoute::makeDynTrack(TrackSections& trackSections, bo
 	group->addChild(track.makeGeometry(vsgOptions));
 	if (!bridge) {
 		track.shape= dynTrackBase;
-		group->addChild(track.makeGeometry(vsgOptions,false));
+		group->addChild(track.makeGeometry(vsgOptions,true));
 		if (bermHeight > 0) {
 			track.shape= dynTrackBerm;
 			group->addChild(track.makeGeometry(vsgOptions));
@@ -892,7 +911,7 @@ vsg::ref_ptr<vsg::Node> MSTSRoute::makeDynTrack(TrackSections& trackSections, bo
 	}
 	if (!bridge && dynTrackTies) {
 		track.shape= dynTrackTies;
-		group->addChild(track.makeGeometry(vsgOptions,false));
+		group->addChild(track.makeGeometry(vsgOptions,true));
 	}
 	if (wireHeight>0 && dynTrackWire) {
 		track.shape= dynTrackWire;

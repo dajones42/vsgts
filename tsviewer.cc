@@ -30,6 +30,8 @@ THE SOFTWARE.
 #include "mstsshape.h"
 #include "camerac.h"
 
+bool overcast= true;
+
 vsg::ref_ptr<vsg::Node> createTextureQuad(vsg::ref_ptr<vsg::Data> sourceData,
   vsg::ref_ptr<vsg::Options> options)
 {

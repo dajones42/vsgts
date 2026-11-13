@@ -109,6 +109,8 @@ MSTSRoute::MSTSRoute(const char* mDir, const char* rID)
 	signalSwitchStands= true;
 	createSignals= true;
 	wireTerrain= false;
+	shadowAll= true;
+	weather= 1;
 }
 
 MSTSRoute::~MSTSRoute()
@@ -738,6 +740,8 @@ MSTSRoute::Tile* MSTSRoute::findTile(int tx, int tz)
 
 //int checkTree(osg::Node* node);
 
+extern bool overcast;
+
 //	makes a 3D model to show a map of unloaded tiles when viewing
 //	the route from a long distance
 //	the model is a green and white checker board with one square per tile
@@ -753,6 +757,12 @@ void MSTSRoute::makeTileMap(vsg::Group* root)
 		vsgOptions->sharedObjects= vsg::SharedObjects::create();
 	vsgOptions->findDynamicObjects= nullptr;
 	vsgOptions->propagateDynamicObjects= nullptr;
+	if (!overcast) {
+		auto rs= vsg::RasterizationState::create();
+		rs->depthClampEnable= VK_TRUE;
+		vsgOptions->shaderSets["phong"]->defaultGraphicsPipelineStates.push_back(rs);
+		vsgOptions->shaderSets["flat"]->defaultGraphicsPipelineStates.push_back(rs);
+	}
 	auto options= vsg::Options::create();
 	options->paths= vsg::getEnvPaths("VSG_FILE_PATH");
 	font= vsg::read_cast<vsg::Font>("fonts/times.vsgb",options);
@@ -1235,7 +1245,7 @@ void MSTSRoute::loadActivity(vsg::Group* root, int activityFlags)
 //	fprintf(stderr,"path=%s\n",path.c_str());
 	activity.readFile(path.c_str());
 	simTime= activity.startTime;
-	switch (activity.weather) {
+	switch (weather= activity.weather) {
 	 case 1: skyImage= "snowsky.ace"; break;
 	 case 2: skyImage= "rainsky.ace"; break;
 	 default: skyImage= "daysky.ace"; break;
@@ -1956,6 +1966,7 @@ void MSTSRoute::loadSave(vsg::Group* root)
 	}
 	simTime= vsg::value<double>(0,"time",top);
 	skyImage= vsg::value<string>("snowsky.ace","skyimage",top);
+	weather= vsg::value<int>(1,"weather",top);
 	Track* track= trackMap[routeID];
 	if (auto switches= dynamic_cast<vsg::Objects*>(top->getObject("switches"))) {
 		for (auto& c: switches->children) {
@@ -2208,6 +2219,7 @@ void MSTSRoute::saveState(std::string filename)
 	}
 	ofs<<" \"time\": "<<simTime<<",\n";
 	ofs<<" \"skyimage\": \""<<skyImage<<"\"\n";
+	ofs<<" \"weather\": \""<<weather<<"\"\n";
 	ofs<<"}\n";
 }
 

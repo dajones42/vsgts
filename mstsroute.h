@@ -154,6 +154,8 @@ struct MSTSRoute {
 	bool srDynTrack;
 	bool ustDynTrack;
 	bool wireTerrain;
+	bool shadowAll;
+	int weather;
 	std::string wireModelsDir;
 	bool ignoreHiddenTerrain;
 	vsg::ref_ptr<vsg::Switch> trackLines;

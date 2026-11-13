@@ -32,6 +32,7 @@ using namespace std;
 #include <iostream>
 
 #include <vsg/all.h>
+#include <vsgXchange/all.h>
 
 #include "parser.h"
 #include "track.h"
@@ -164,9 +165,9 @@ void RMParser::parseMSTSRoute(string& dir, string& route)
 	if (symbols.find("wire") != symbols.end())
 		mstsRoute->wireTerrain= true;
 	mstsRoute->vsgOptions= vsg::Options::create();
+	mstsRoute->vsgOptions->add(vsg::json::create());
+	mstsRoute->vsgOptions->add(vsgXchange::all::create());
 	mstsRoute->makeTileMap(rootNode);
-	if (mstsRoute->createSkyBox())
-		rootNode->addChild(mstsRoute->skyBoxSwitch);
 	rootNode->addChild(mstsRoute->createTrackLines());
 }
 
