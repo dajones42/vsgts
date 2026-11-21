@@ -110,6 +110,7 @@ MSTSRoute::MSTSRoute(const char* mDir, const char* rID)
 	createSignals= true;
 	wireTerrain= false;
 	shadowAll= true;
+	useMicroTex= false;
 	weather= 1;
 }
 
@@ -763,9 +764,7 @@ void MSTSRoute::makeTileMap(vsg::Group* root)
 		vsgOptions->shaderSets["phong"]->defaultGraphicsPipelineStates.push_back(rs);
 		vsgOptions->shaderSets["flat"]->defaultGraphicsPipelineStates.push_back(rs);
 	}
-	auto options= vsg::Options::create();
-	options->paths= vsg::getEnvPaths("VSG_FILE_PATH");
-	font= vsg::read_cast<vsg::Font>("fonts/times.vsgb",options);
+	font= vsg::read_cast<vsg::Font>("fonts/times.vsgb",vsgOptions);
 	if (!font)
 		fprintf(stderr,"failed to load font\n");
 	vsg::StateInfo stateInfo;
@@ -815,6 +814,9 @@ void MSTSRoute::makeTileMap(vsg::Group* root)
 		if (n == 0)
 			tile->swWaterLevel= -1e10;
 	}
+	root->addChild(createTrackLines());
+	trackLabels= vsg::ref_ptr(addTrackLabels());
+	root->addChild(trackLabels);
 }
 
 #if 0
@@ -1230,6 +1232,7 @@ extern double simTime;
 
 void MSTSRoute::loadActivity(vsg::Group* root, int activityFlags)
 {
+	useMicroTex= true;
 	if (activityName.size()==0) {
 		loadExploreConsist(root);
 		if (simTime == 0)
@@ -1292,6 +1295,8 @@ void MSTSRoute::loadActivity(vsg::Group* root, int activityFlags)
 	for (Event* e=activity.events; e!=NULL; e=e->next) {
 		eventMap[e->id]= e;
 	}
+	if (myCameraController)
+		myCameraController->followInside(myRailCar);
 }
 
 void MSTSRoute::readTrkFile()
@@ -1410,6 +1415,8 @@ void MSTSRoute::loadExploreConsist(vsg::Group* root)
 	}
 	train->calcPerf();
 	myTrain= train;
+	if (myCameraController)
+		myCameraController->followInside(myRailCar);
 }
 
 void MSTSRoute::loadConsist(LooseConsist* consist, vsg::Group* root)
@@ -2432,8 +2439,5 @@ vsg::ref_ptr<vsg::Object> MstsRouteReader::read(
 	route->makeTrack();
 	auto group= vsg::Group::create();
 	route->makeTileMap(group);
-	group->addChild(route->createTrackLines());
-	route->trackLabels= vsg::ref_ptr(addTrackLabels());
-	group->addChild(route->trackLabels);
 	return group;
 }

@@ -20,7 +20,7 @@ Dependencies include: VSG, openal, plib and zlib.
 
 ## Usage
 
-bin/vsgts *[rmsim_startupFile* *[options]]*
+bin/vsgts [--shadows] *[rmsim_startupFile* *[options]]*
 
 The startup file will be used to initialize the simulation if specified.
 The format is the same as recognized by rmsim.

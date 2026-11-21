@@ -86,6 +86,8 @@ void RMParser::parseMSTSRoute(string& dir, string& route)
 				mstsRoute->centerLong= getDouble(4,-180,180);
 			} else if (strcasecmp(cmd,"saveTerrain") == 0) {
 				saveTerrain= 1;
+			} else if (strcasecmp(cmd,"usemicrotex") == 0) {
+				mstsRoute->useMicroTex= true;
 			} else if (strcasecmp(cmd,"ignoreHiddenTerrain") == 0) {
 				mstsRoute->ignoreHiddenTerrain= true;
 			} else if (strcasecmp(cmd,"signalswitchstands") == 0) {
@@ -168,7 +170,6 @@ void RMParser::parseMSTSRoute(string& dir, string& route)
 	mstsRoute->vsgOptions->add(vsg::json::create());
 	mstsRoute->vsgOptions->add(vsgXchange::all::create());
 	mstsRoute->makeTileMap(rootNode);
-	rootNode->addChild(mstsRoute->createTrackLines());
 }
 
 void RMParser::parseFile(const char* path)

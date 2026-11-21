@@ -155,6 +155,7 @@ struct MSTSRoute {
 	bool ustDynTrack;
 	bool wireTerrain;
 	bool shadowAll;
+	bool useMicroTex;
 	int weather;
 	std::string wireModelsDir;
 	bool ignoreHiddenTerrain;
