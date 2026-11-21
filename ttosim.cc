@@ -626,7 +626,7 @@ void LocalSwitching::handleAI(tt::EventSim<double>* sim)
 //	  train->getName().c_str(),time);
 	if (train->switcher == NULL) {
 		train->switcher= new Switcher(train->consist);
-		train->consist->modelCouplerSlack= 1;
+		train->consist->modelCouplerSlack= 0;
 		train->consist->signalList.clear();
 	}
 	train->switcher->update();
