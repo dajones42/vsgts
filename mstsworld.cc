@@ -36,6 +36,7 @@ using namespace std;
 #include "animation.h"
 #include "signal.h"
 #include "camerac.h"
+#include "shaders.h"
 
 extern string fixFilenameCase(string);
 
@@ -1561,7 +1562,8 @@ vsg::ref_ptr<vsg::Node> MSTSRoute::makeForest(MSTSFileNode* forest,
 	vid->firstInstance= 0;
 	auto stateGroup= vsg::StateGroup::create();
 	stateGroup->addChild(vid);
-	auto shaderSet= vsg::createPhongShaderSet(vsgOptions);;
+//	auto shaderSet= vsg::createPhongShaderSet(vsgOptions);;
+	auto shaderSet= getVegShaderSet(vsgOptions);;
 	auto matValue= vsg::PhongMaterialValue::create();
 	matValue->value().ambient= vsg::vec4(1,1,1,1);
 	matValue->value().diffuse= vsg::vec4(1,1,1,1);
@@ -1756,9 +1758,9 @@ void MSTSRoute::makeWater(Tile* tile, float dl, const char* texture,
 			npw++;
 	if (npw == 0)
 		return;
-//	fprintf(stderr,"makeWater %p %f sw=%f se=%f ne=%f nw=%f\n",
-//	  tile,dl,tile->swWaterLevel,tile->seWaterLevel,
-//	  tile->neWaterLevel,tile->nwWaterLevel);
+	fprintf(stderr,"makeWater %p %d %f sw=%f se=%f ne=%f nw=%f\n",
+	  tile,npw,dl,tile->swWaterLevel,tile->seWaterLevel,
+	  tile->neWaterLevel,tile->nwWaterLevel);
 	int nv= 4*npw;
 	int ni= 6*npw;
 	vsg::ref_ptr<vsg::vec3Array> verts(new vsg::vec3Array(nv));

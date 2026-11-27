@@ -76,7 +76,7 @@ void initSim(vsg::ref_ptr<vsg::Group>& root)
 	dLight->angleSubtended= .009;
 	setOvercast(overcast);
 	if (!overcast)
-//		dLight->shadowSettings= vsg::HardShadows::create(3);
+//		dLight->shadowSettings= vsg::HardShadows::create(2);
 		dLight->shadowSettings= vsg::SoftShadows::create(2,.05);
 //		dLight->shadowSettings= vsg::PercentageCloserSoftShadows::create(2);
 	root->addChild(dLight);

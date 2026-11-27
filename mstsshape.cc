@@ -27,6 +27,7 @@ THE SOFTWARE.
 #include "animation.h"
 #include "mstsshape.h"
 #include "signal.h"
+#include "shaders.h"
 
 #include <vsg/all.h>
 #include <iostream>
@@ -739,14 +740,10 @@ void MSTSShape::makeGeometry(SubObject& subObject, TriList& triList,
 		if (subObject.vertices[j].index < 0)
 			subObject.vertices[j].index= nv++;
 	}
-	bool ignoreNormals= vtxStates[primStates[triList.primStateIndex].vStateIndex].lightMaterialIndex == -9;
 	vsg::ref_ptr<vsg::vec3Array> verts(new vsg::vec3Array(nv));
 	vsg::ref_ptr<vsg::vec2Array> texCoords(new vsg::vec2Array(nv));
 	vsg::ref_ptr<vsg::vec3Array> norms;
-	if (ignoreNormals)
-		norms= vsg::vec3Array::create({vsg::vec3(0,1,0)});
-	else
-		norms= new vsg::vec3Array(nv);
+	norms= new vsg::vec3Array(nv);
 	vsg::ref_ptr<vsg::vec4Array> colors= vsg::vec4Array::create({vsg::vec4(1,1,1,1)});
 #if 0
 	osg::Vec2Array* mtTexCoords= NULL;
@@ -788,12 +785,10 @@ void MSTSShape::makeGeometry(SubObject& subObject, TriList& triList,
 				texCoords->at(vi)=
 				  vsg::vec2(uvPoints[j].u,uvPoints[j].v);
 //		}
-		if (!ignoreNormals) {
-			j= subObject.vertices[i].normalIndex;
-			if (j >= normals.size())
-				fprintf(stderr,"normalIndex too big\n");
-			norms->at(vi)= vsg::vec3(normals[j].x,normals[j].y,normals[j].z);
-		}
+		j= subObject.vertices[i].normalIndex;
+		if (j >= normals.size())
+			fprintf(stderr,"normalIndex too big\n");
+		norms->at(vi)= vsg::vec3(normals[j].x,normals[j].y,normals[j].z);
 	}
 	auto indices= vsg::ushortArray::create(triList.vertexIndices.size());
 	for (int i=0; i<triList.vertexIndices.size(); i++) {
@@ -826,6 +821,7 @@ void MSTSShape::makeGeometry(SubObject& subObject, TriList& triList,
 	matValue->value().diffuse= vsg::vec4(1,1,1,1);
 	matValue->value().specular= vsg::vec4(0,0,0,1);
 	matValue->value().shininess= 0;
+	auto shaderSet= vsg::createPhongShaderSet(vsgOptions);
 	switch (vtxStates[ps->vStateIndex].lightMaterialIndex) {
 	 case -5://normal
 		break;
@@ -839,7 +835,9 @@ void MSTSShape::makeGeometry(SubObject& subObject, TriList& triList,
 		matValue->value().shininess= 8;
 		break;
 	 case -8: // full bright
+		break;
 	 case -9: // cruciform
+		shaderSet= getVegShaderSet(vsgOptions);
 		break;
 	 case -11: // half bright
 		matValue->value().diffuse= vsg::vec4(.75,.75,.75,1);
@@ -856,7 +854,6 @@ void MSTSShape::makeGeometry(SubObject& subObject, TriList& triList,
 //		  filename.c_str());
 		break;
 	}
-	auto shaderSet= vsg::createPhongShaderSet(vsgOptions);
 	matValue->value().alphaMask= 0;
 	auto gpConfig= vsg::GraphicsPipelineConfigurator::create(shaderSet);
 	auto& defines= gpConfig->shaderHints->defines;
@@ -927,10 +924,7 @@ void MSTSShape::makeGeometry(SubObject& subObject, TriList& triList,
 	}
 	gpConfig->assignDescriptor("material",matValue);
 	gpConfig->enableArray("vsg_Vertex",VK_VERTEX_INPUT_RATE_VERTEX,12);
-	if (ignoreNormals)
-		gpConfig->enableArray("vsg_Normal",VK_VERTEX_INPUT_RATE_INSTANCE,12);
-	else
-		gpConfig->enableArray("vsg_Normal",VK_VERTEX_INPUT_RATE_VERTEX,12);
+	gpConfig->enableArray("vsg_Normal",VK_VERTEX_INPUT_RATE_VERTEX,12);
 	gpConfig->enableArray("vsg_TexCoord0",VK_VERTEX_INPUT_RATE_VERTEX,8);
 	gpConfig->enableArray("vsg_Color",VK_VERTEX_INPUT_RATE_INSTANCE,16);
 //	defines.insert("VSG_TWO_SIDED_LIGHTING");
