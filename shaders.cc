@@ -343,6 +343,9 @@ vsg::ref_ptr<vsg::ShaderSet> createShaderSet(const char* vert, const char* frag)
 	shaderSet->definesArrayStates.push_back(vsg::DefinesArrayState{{"VSG_BILLBOARD"},
 	  vsg::BillboardArrayState::create()});
 	shaderSet->customDescriptorSetBindings.push_back(vsg::ViewDependentStateBinding::create(VIEW_DESCRIPTOR_SET));
+	auto rs= vsg::RasterizationState::create();
+	rs->depthClampEnable= VK_TRUE;
+	shaderSet->defaultGraphicsPipelineStates.push_back(rs);
 	return shaderSet;
 }
 
