@@ -29,6 +29,7 @@ THE SOFTWARE.
 #include "mstsroute.h"
 #include "mstsshape.h"
 #include "camerac.h"
+#include "gltf.h"
 
 bool overcast= true;
 
@@ -51,15 +52,22 @@ struct PrintVisitor : public vsg::Inherit<vsg::Visitor, PrintVisitor>
 	std::vector<vsg::dmat4> stack;
 	int nmt= 0;
 	bool verbose= false;
+	int dsinc= 20;
 	PrintVisitor() {
+	}
+	void ident() {
+		for (int i=0; i<stack.size(); i++)
+			std::cerr<<"  ";
 	}
 	void printExtras(vsg::Object& obj) {
 		if (!verbose)
 			return;
 		if (auto extras= obj.getObject("extras")) {
+			ident();
 			std::cerr<<"  extras "<<extras<<"\n";
 			if (extras->getAuxiliary()) {
 				for (auto i: extras->getAuxiliary()->userObjects) {
+					ident();
 					std:cerr<<"   "<<i.first<<"\n";
 				}
 			}
@@ -72,14 +80,26 @@ struct PrintVisitor : public vsg::Inherit<vsg::Visitor, PrintVisitor>
 		o.traverse(*this);
 	}
 	void apply(vsg::Light& light) override {
+		ident();
 		std::cerr<<"light "<<light.name<<"\n";
 		printExtras(light);
 		light.traverse(*this);
 	}
 	void apply(vsg::Animation& anim) override {
+		ident();
 		std::cerr<<"animation "<<anim.name<<"\n";
 		printExtras(anim);
 		anim.traverse(*this);
+	}
+	void apply(vsg::DepthSorted& ds) override {
+//		ds.binNumber+= dsinc--;;
+		ident();
+		std::cerr<<"depthsorted "<<stack.size()<<" "<<ds.binNumber<<"  "<<
+		  stack.back()*ds.bound.center<<"  "<<ds.bound.radius<<"\n";
+		ds.traverse(*this);
+	}
+	void apply(vsg::ColorBlendState& cbs) override {
+		std::cerr<<"colorblandstate\n";
 	}
 	void apply(vsg::MatrixTransform& mt) override {
 		if (stack.empty()) {
@@ -90,6 +110,7 @@ struct PrintVisitor : public vsg::Inherit<vsg::Visitor, PrintVisitor>
 		int n= ++nmt;
 		std::string name;
 		mt.getValue("name",name);
+		ident();
 		std::cerr<<"mt "<<name<<" depth "<<stack.size()<<" children "<<(nmt-n)<<"\n";
 //		std::cerr<<"  matrix "<<stack.back()<<"\n";
 		printExtras(mt);
@@ -121,6 +142,7 @@ int main(int argc, char** argv)
 	options->add(MstsShapeReaderWriter::create());
 	options->add(MstsRouteReader::create());
 	options->add(MstsTerrainReader::create());
+	options->setObject("gltf::Builder",GltfBuilder::create());
 //	vsg::Logger::instance()->level= vsg::Logger::LOGGER_DEBUG;;
 	vsg::Logger::instance()->level= vsg::Logger::LOGGER_OFF;;
 	bool printExtras= arguments.read({"--pe"});
@@ -146,7 +168,7 @@ int main(int argc, char** argv)
 	}
 	PrintVisitor printVisitor;
 	printVisitor.verbose= printExtras;
-	scene->accept(printVisitor);
+//	scene->accept(printVisitor);
 	auto aLight= vsg::AmbientLight::create();
 	aLight->color.set(1,1,1);
 	aLight->intensity= .4;

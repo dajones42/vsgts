@@ -67,6 +67,7 @@ set(SOURCES
 	sssim.cc
 	vsgjson.cc
 	shaders.cc
+	gltf.cc
 )
 
 add_executable(tsviewer tsviewer.cc ${SOURCES})

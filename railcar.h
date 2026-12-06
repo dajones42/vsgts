@@ -121,6 +121,7 @@ struct RailCarDef {
 	LocoEngine* engine;
 	std::vector<RailCarInside> inside;
 	std::list<HeadLight> headlights;
+	std::vector<vsg::ref_ptr<vsg::Light>> lights;
 	RailCarDef();
 	void copy(RailCarDef* other);
 	void copyWheels(RailCarDef* other);
@@ -250,6 +251,7 @@ struct RailCarInst {
 	};
 	void setHeadLight(int unit, bool rev, bool on);
 	std::vector<vsg::ref_ptr<vsg::Switch>> headlights;
+	std::vector<vsg::ref_ptr<vsg::Light>> lights;
 };
 
 typedef std::map<std::string,RailCarDef*> RailCarDefMap;

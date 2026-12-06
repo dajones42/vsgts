@@ -204,6 +204,8 @@ RailCarInst::RailCarInst(RailCarDef* def, vsg::Group* group, float maxEqRes,
 		for (auto i=def->headlights.begin(); i!=def->headlights.end(); i++)
 			if (i->lightSwitch)
 				duplicate->insert(i->lightSwitch);
+		for (int i=0; i<def->lights.size(); i++)
+			duplicate->insert(def->lights[i].get());
 		auto clone= copyop(topPart.model);
 		model->addChild(clone);
 		for (auto i=def->headlights.begin(); i!=def->headlights.end(); i++) {
@@ -216,6 +218,15 @@ RailCarInst::RailCarInst(RailCarDef* def, vsg::Group* group, float maxEqRes,
 				headlights.push_back(vsg::ref_ptr(sw));
 			else
 				headlights.push_back(i->lightSwitch);
+		}
+		for (int i=0; i<def->lights.size(); i++) {
+			auto dup= duplicate->find(def->lights[i].get());
+			if (dup == duplicate->end())
+				lights.push_back(def->lights[i]);
+			else if (auto lp= dynamic_cast<vsg::Light*>(dup->second.get()); lp)
+				lights.push_back(vsg::ref_ptr(lp));
+			else
+				lights.push_back(def->lights[i]);
 		}
 		for (int i=0; i<def->panAnimations.size(); i++) {
 			auto anim= TwoStateAnimation::create();
@@ -259,6 +270,8 @@ RailCarInst::RailCarInst(RailCarDef* def, vsg::Group* group, float maxEqRes,
 		for (auto i=def->headlights.begin(); i!=def->headlights.end(); i++)
 			if (i->lightSwitch)
 				headlights.push_back(i->lightSwitch);
+		for (int i=0; i<def->lights.size(); i++)
+			lights.push_back(def->lights[i]);
 		for (int i=0; i<def->panAnimations.size(); i++)
 			panAnimations.push_back(def->panAnimations[i]);
 		if (def->rodAnimation)
@@ -717,11 +730,18 @@ void HeadLightVisitor::apply(osg::Node& node)
 
 void RailCarInst::setHeadLight(int unit, bool rev, bool on)
 {
+//	std::cerr<<"setheadlight "<<unit<<" "<<rev<<" "<<on<<" "<<def->headlights.size()<<" "<<lights.size()<<"\n";
 	auto i= def->headlights.begin();
 	for (int j=0; j<headlights.size(); j++) {
 		if (i->unit == unit)
 			headlights[j]->setAllChildren(on);
 		i++;
+	}
+	for (int j=0; j<lights.size(); j++) {
+		if (on && lights[j]->intensity<.001)
+			lights[j]->intensity*= 1e10;
+		if (!on && lights[j]->intensity>.001)
+			lights[j]->intensity*= 1e-10;
 	}
 }
 
@@ -730,6 +750,7 @@ struct FindWheelsVisitor : public vsg::Inherit<vsg::Visitor, FindWheelsVisitor>
 	std::vector<vsg::dmat4> stack;
 	std::vector<RailCarPart> wheels;
 	std::vector<RailCarPart> bogies;
+	std::vector<vsg::Light*> lights;
 	int parent= 0;
 	FindWheelsVisitor() {
 	}
@@ -752,9 +773,11 @@ struct FindWheelsVisitor : public vsg::Inherit<vsg::Visitor, FindWheelsVisitor>
 		o.traverse(*this);
 	}
 	void apply(vsg::Light& light) override {
-//		std::cerr<<"light "<<light.name<<"\n";
+		std::cerr<<"light "<<light.name<<" "<<light.intensity<<"\n";
+		light.intensity*= 1e-10;
 		if (auto extras= light.getObject("extras"))
 			printExtras(extras);
+		lights.push_back(&light);
 	}
 	void apply(vsg::Animation& anim) override {
 //		std::cerr<<"animation "<<anim.name<<"\n";
@@ -815,14 +838,19 @@ void RailCarDef::setModel(vsg::ref_ptr<vsg::Node> node, vsg::ref_ptr<vsg::Option
 		parts.push_back(bogie);
 	}
 	parts.push_back(RailCarPart(-1,0,0));
-	auto mt= vsg::MatrixTransform::create();
-	mt->matrix= vsg::dmat4(0,1,0,0, -1,0,0,0, 0,0,1,0, 0,0,0,1);
-	mt->addChild(node);
-	parts[parts.size()-1].model= mt;
+	auto mt1= vsg::MatrixTransform::create();
+	mt1->matrix= vsg::dmat4(-1,0,0,0, 0,0,-1,0, 0,1,0,0, 0,0,0,1);
+	mt1->addChild(node);
+	auto mt2= vsg::MatrixTransform::create();
+	mt2->matrix= vsg::dmat4(0,-1,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,1);
+	mt2->addChild(mt1);
+	parts[parts.size()-1].model= mt2;
 //	for (int i=0; i<parts.size(); i++) {
 //		auto part= parts[i];
 //		std::cerr<<"part "<<i<<" "<<part.parent<<" "<<part.xoffset<<" "<<part.zoffset<<" "<<part.model<<"\n";
 //	}
+	for (auto l: fwv.lights)
+		lights.push_back(vsg::ref_ptr(l));
 	addLightModels(vsgOptions);
 }
 
@@ -841,7 +869,7 @@ void RailCarDef::addLightModels(vsg::ref_ptr<vsg::Options> vsgOptions)
 			radius= .15;
 		else if (j->unit!=2 && radius>.06)
 			radius= .06;
-//		cerr<<"light "<<j->unit<<" "<<j->radius<<" "<<radius<<"\n";
+//		cerr<<"light "<<j->unit<<" "<<j->radius<<" "<<radius<<" "<<j->x<<" "<<j->y<<" "<<j->z<<"\n";
 		auto light= createLightPoint(position,color,radius,vsgOptions);
 		auto sw= vsg::Switch::create();
 		sw->addChild(false,light);

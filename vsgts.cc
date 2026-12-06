@@ -44,6 +44,7 @@ THE SOFTWARE.
 #include "activity.h"
 #include "signal.h"
 #include "interlocking.h"
+#include "gltf.h"
 
 vsg::AmbientLight* ambLight;
 vsg::DirectionalLight* dirLight;
@@ -395,6 +396,7 @@ void updateSim(double dt, vsg::ref_ptr<vsg::Group>& root, vsg::ref_ptr<vsg::View
 		auto options= vsg::Options::create();
 		options->add(MstsRouteReader::create());
 		options->add(MstsTerrainReader::create());
+		options->setObject("gltf::Builder",GltfBuilder::create());
 		vsg::Path filename= TSGuiData::instance().selected;
 		auto object= vsg::read(filename, options);
 		if (auto node= object.cast<vsg::Node>()) {
@@ -432,6 +434,7 @@ int main(int argc, char** argv)
 	options->add(MstsShapeReaderWriter::create());
 	options->add(MstsRouteReader::create());
 	options->add(MstsTerrainReader::create());
+	options->setObject("gltf::Builder",GltfBuilder::create());
 //	vsg::Logger::instance()->level= vsg::Logger::LOGGER_DEBUG;;
 	vsg::Logger::instance()->level= vsg::Logger::LOGGER_OFF;
 	if (arguments.read({"--shadows", "-s"})) {

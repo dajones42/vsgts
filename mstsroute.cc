@@ -46,6 +46,7 @@ THE SOFTWARE.
 #include "signal.h"
 #include "interlocking.h"
 #include "camerac.h"
+#include "gltf.h"
 
 using namespace std;
 
@@ -754,6 +755,7 @@ void MSTSRoute::makeTileMap(vsg::Group* root)
 	vsgOptions->shaderSets["text"]= vsg::createTextShaderSet(vsgOptions);
 	vsgOptions->add(MstsTerrainReader::create());
 	vsgOptions->add(MstsWorldReader::create());
+	vsgOptions->setObject("gltf::Builder",GltfBuilder::create());
 	if (!vsgOptions->sharedObjects)
 		vsgOptions->sharedObjects= vsg::SharedObjects::create();
 	vsgOptions->findDynamicObjects= nullptr;
