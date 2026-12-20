@@ -1248,6 +1248,10 @@ void TimeTable::save(std::ofstream& ofs)
 		ofs<<"    \"name\": \""<<t->name<<"\",\n";
 		ofs<<"    \"readdown\": "<<(t->readDown?"true":"false")<<",\n";
 		ofs<<"    \"active\": "<<(t->active?"true":"false")<<",\n";
+		if (t->startVisible)
+			ofs<<"    \"startvisible\": true,\n";
+		if (t->endVisible)
+			ofs<<"    \"endvisible\": true,\n";
 		ofs<<"    \"row\": "<<t->row<<",\n";
 		ofs<<"    \"class\": "<<t->clas<<",\n";
 		if (t->prevTrain)
@@ -1332,10 +1336,10 @@ void TimeTable::loadSave(vsg::Object* obj)
 			Train* train= addTrain(vsg::value<string>("","name",t));
 			train->readDown= vsg::value<bool>(true,"readdown",t);
 			train->active= vsg::value<bool>(true,"active",t);
-			train->row= (int)vsg::value<double>(true,"row",t);
-			train->clas= (int)vsg::value<double>(true,"class",t);
-			train->prevTrain= findTrain(vsg::value<string>("","prevtrain",t));
-			train->nextTrain= findTrain(vsg::value<string>("","nexttrain",t));
+			train->row= (int)vsg::value<double>(0,"row",t);
+			train->clas= (int)vsg::value<double>(1,"class",t);
+			train->startVisible= vsg::value<bool>(false,"startvisible",t);
+			train->endVisible= vsg::value<bool>(false,"endvisible",t);
 			auto pathName= vsg::value<string>("","path",t);
 			if (pathName.size() > 0)
 				train->path= mstsRoute->loadPath(pathName,false);
@@ -1349,6 +1353,17 @@ void TimeTable::loadSave(vsg::Object* obj)
 					train->times[i].actualLv= vsg::value<double>(-1,"actuallv",c);
 				}
 			}
+		}
+	}
+	if (auto tobjs= dynamic_cast<vsg::Objects*>(obj->getObject("trains"))) {
+		for (auto& t: tobjs->children) {
+			Train* train= findTrain(vsg::value<string>("","name",t));
+			train->prevTrain= findTrain(vsg::value<string>("","prevtrain",t));
+			train->nextTrain= findTrain(vsg::value<string>("","nexttrain",t));
+			if (train->prevTrain)
+				std::cerr<<"prevtrain "<<train->getName()<<" "<<train->prevTrain->getName()<<"\n";
+			if (train->nextTrain)
+				std::cerr<<"nexttrain "<<train->getName()<<" "<<train->nextTrain->getName()<<"\n";
 		}
 	}
 	if (auto bobjs= dynamic_cast<vsg::Objects*>(obj->getObject("blocks"))) {

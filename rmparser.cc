@@ -503,6 +503,9 @@ void RMParser::parseRailCarDef(RailCarDef* def)
 				  getDouble(4,0,1,0),
 				  getInt(5,0,3,2),
 				  getInt(6,0x80000000,0x7fffffff,0xffffffff)));
+			} else if (strcasecmp(cmd,"alias") == 0) {
+				def->dir= tokens[1];
+				def->name= tokens[2];
 			} else if (strcasecmp(cmd,"remove") == 0) {
 			} else if (strcasecmp(cmd,"copy") == 0) {
 			} else if (strcasecmp(cmd,"copypart") == 0) {

@@ -48,7 +48,7 @@ RailCarDef* findRailCarDef(string name, bool random)
 	if (!random)
 		return NULL;
 	int n= (int)(railCarDefMap.size()*drand48());
-//	fprintf(stderr,"find random car %d %d\n",n,(int)railCarDefMap.size());
+	fprintf(stderr,"find random car %d %d\n",n,(int)railCarDefMap.size());
 	for (i=railCarDefMap.begin(); i!=railCarDefMap.end(); i++) {
 		if (n-- <= 0)
 			return i->second;

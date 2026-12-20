@@ -21,6 +21,7 @@ THE SOFTWARE.
 */
 
 #include <string>
+#include <iostream>
 
 using namespace std;
 
@@ -29,6 +30,7 @@ using namespace std;
 
 void Switcher::update()
 {
+//	cerr<<"switcher update "<<train<<" "<<train->speed<<" "<<train->tControl<<" "<<train->bControl<<"\n";
 	if (train==NULL || train->speed!=0 ||
 	  train->tControl>0 || train->bControl<1)
 		return;

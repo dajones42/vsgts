@@ -94,6 +94,9 @@ struct TTOSim : public tt::EventSim<double> {
 	std::vector<std::pair<std::string,AITrain*>> blockMenu;
 	void addToBlockMenu(std::string label, AITrain* train);
 	double waitTime= 0;
+	bool saveLoaded= false;
+	void save(std::ofstream& ofs);
+	void loadSave(vsg::Object*);
 };
 extern TTOSim ttoSim;
 extern double simTime;

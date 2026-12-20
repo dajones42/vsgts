@@ -165,10 +165,10 @@ RailCarDef* readMSTSWag(const char* dir, const char* file, vsg::ref_ptr<vsg::Opt
 		wagFile.readFile(path.c_str());
 		wagFile.readIncludeFiles();
 	} catch (const char* msg) {
-		fprintf(stderr,"cannot read %s\n",path.c_str());
+		fprintf(stderr,"cannot read wag %s\n",path.c_str());
 		return NULL;
 	} catch (const std::exception& error) {
-		fprintf(stderr,"cannot read %s\n",path.c_str());
+		fprintf(stderr,"cannot read wag %s\n",path.c_str());
 		return NULL;
 	}
 	MSTSFileNode* wagon= wagFile.find("Wagon");
@@ -229,7 +229,7 @@ RailCarDef* readMSTSWag(const char* dir, const char* file, vsg::ref_ptr<vsg::Opt
 			def->setModel(object.cast<vsg::Node>(),vsgOptions);
 		}
 	} catch (const char* msg) {
-		fprintf(stderr,"cannot read %s\n",path.c_str());
+		fprintf(stderr,"cannot read shape %s\n",path.c_str());
 		return NULL;
 	}
 	def->mass0= def->mass1= 1e3*getFloat(wagon,"Mass",0,20,"t");
@@ -282,7 +282,7 @@ RailCarDef* readMSTSWag(const char* dir, const char* file, vsg::ref_ptr<vsg::Opt
 					throw "no fanim";
 			}
 		} catch (const char* msg) {
-			fprintf(stderr,"cannot read %s\n",path.c_str());
+			fprintf(stderr,"cannot read fanim %s\n",path.c_str());
 		}
 	}
 	MSTSFileNode* sound= wagon->children->find("Sound");

@@ -42,6 +42,7 @@ THE SOFTWARE.
 #include "mstswag.h"
 #include "train.h"
 #include "timetable.h"
+#include "ttosim.h"
 #include "mstsace.h"
 #include "signal.h"
 #include "interlocking.h"
@@ -2007,6 +2008,10 @@ void MSTSRoute::loadSave(vsg::Group* root)
 				for (auto& c: cars->children) {
 					string dir= trainsetDir+dirSep+vsg::value<string>("","dir",c);
 					string file= vsg::value<string>("","name",c);
+					if (file.size() == 0) {
+						std::cerr<<"bad car\n";
+						continue;
+					}
 					bool rev= vsg::value<bool>(false,"rev",c);
 					RailCarDef* def= loadRailCarDef(dir,file);
 					if (!def)
@@ -2078,11 +2083,15 @@ void MSTSRoute::loadSave(vsg::Group* root)
 				train->bControl= vsg::value<double>(0,"bcontrol",t);
 				train->engBControl= vsg::value<double>(0,"ebcontrol",t);
 				train->targetSpeed= vsg::value<double>(8.9,"targetspeed",t);
+				train->speed= vsg::value<double>(8.9,"speed",t);
+				train->modelCouplerSlack= (int)vsg::value<double>(1,"modelcouplerslack",t);
 				train->nextStopDist= vsg::value<double>(0,"nextstopdist",t);
-				trainList.push_back(train);
+				if (vsg::value<bool>(true,"inlist",t)) {
+					trainList.push_back(train);
+					train->setOccupied();
+				}
 				if (train->name.size() > 0)
 					trainMap[train->name]= train;
-				train->setOccupied();
 			}
 		}
 	}
@@ -2090,6 +2099,7 @@ void MSTSRoute::loadSave(vsg::Group* root)
 		if (!timeTable)
 			timeTable= new tt::TimeTable();
 		timeTable->loadSave(tt);
+		ttoSim.loadSave(top);
 	}
 	if (auto iobj= top->getObject("interlocking"))
 		Interlocking::loadSave(iobj);
@@ -2136,11 +2146,17 @@ void MSTSRoute::saveState(std::string filename)
 		  (t->location.rev?"true":"false")<<",\n";
 		ofs<<"   \"dcontrol\": "<<t->dControl<<", \"tcontrol\": "<<t->tControl<<
 		  ", \"bcontrol\": "<<t->bControl<<", \"ebcontrol\": "<<t->engBControl<<",\n";
-		ofs<<"   \"targetspeed\": "<<t->targetSpeed<<",\n";
+		ofs<<"   \"targetspeed\": "<<t->targetSpeed<<", \"speed\": "<<t->speed<<",";
+		ofs<<"   \"modelcouplerslack\": "<<t->modelCouplerSlack<<",\n";
 		if (t->nextStopDist)
 			ofs<<"   \"nextstopdist\": "<<t->nextStopDist<<",\n";
 		if (t->engAirBrake != NULL)
 			ofs<<"   \"eqrp\": "<<t->engAirBrake->getEqResPressure()<<",\n";
+		bool inList= false;
+		for (auto tt: trainList)
+			if (tt == t)
+				inList= true;
+		ofs<<"   \"inlist\": "<<(inList?"true":"false")<<",\n";
 		ofs<<"   \"cars\": [\n";
 		for (auto c=t->firstCar; c; c=c->next) {
 			if (c != t->firstCar)
@@ -2153,19 +2169,19 @@ void MSTSRoute::saveState(std::string filename)
 			if (c->speed)
 				ofs<<", \"speed\": "<<c->speed<<"";
 			if (c->airBrake != NULL) {
-				ofs<<", \"bcp\": "<<c->airBrake->getCylPressure()<<"";
-				ofs<<", \"arp\": "<<c->airBrake->getAuxResPressure()<<"";
+				ofs<<", \"bcp\": "<<c->airBrake->getCylPressure();
+				ofs<<", \"arp\": "<<c->airBrake->getAuxResPressure();
 				float erp= c->airBrake->getPressure("ER");
 				if (erp > 0)
-					ofs<<", erp\": \""<<erp<<"";
-				ofs<<", \"bpp\": "<<c->airBrake->getPipePressure()<<"";
+					ofs<<", \"erp\": "<<erp;
+				ofs<<", \"bpp\": "<<c->airBrake->getPipePressure();
 			}
 			if (c == myRailCar)
 				ofs<<", \"myrailcar\": true";
 			if (c == selectedRailCar)
 				ofs<<", \"selected\": true";
 			if (c->handBControl)
-				ofs<<", \"handbcontrol\": "<<c->handBControl<<"";
+				ofs<<", \"handbcontrol\": "<<c->handBControl;
 			if (c->waybill) {
 				auto w= c->waybill;
 				ofs<<",\n      \"waybill\": { \"destination\": \""<<w->destination<<
@@ -2210,6 +2226,7 @@ void MSTSRoute::saveState(std::string filename)
 	ofs<<"\n ],\n";
 	if (timeTable && timeTable->getNumTrains()>0)
 		timeTable->save(ofs);
+	ttoSim.save(ofs);
 	if (interlocking)
 		interlocking->save(ofs);
 	if (myCameraController)

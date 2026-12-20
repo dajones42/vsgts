@@ -45,6 +45,7 @@ THE SOFTWARE.
 #include "switcher.h"
 #include "listener.h"
 #include "signal.h"
+#include "vsgjson.h"
 
 double simTime= 0;
 int timeMult= 1;
@@ -63,6 +64,8 @@ struct AIEvent : public tt::Event<double> {
 	};
 	void handle(tt::EventSim<double>* sim);
 	virtual void handleAI(tt::EventSim<double>* sim)=0;
+	virtual void save(std::ofstream& ofs)=0;
+	void save(std::ofstream& ofs, const char* type, int r=-1, int check=0);
 };
 
 void AIEvent::handle(tt::EventSim<double>* sim)
@@ -73,6 +76,12 @@ void AIEvent::handle(tt::EventSim<double>* sim)
 	}
 }
 
+void AIEvent::save(std::ofstream& ofs, const char* type, int r, int check)
+{
+	ofs<<"  { \"type\": \""<<type<<"\", \"time\": "<<time<<", \"train\": \""<<train->getName()<<
+	  "\" \"row\": "<<r<<", \"checklast\": "<<check<<" }";
+}
+
 class CreateTrain : public AIEvent {
 	int row;
  public:
@@ -81,6 +90,9 @@ class CreateTrain : public AIEvent {
 		this->row= row;
 	};
 	void handleAI(tt::EventSim<double>* sim);
+	void save(std::ofstream& ofs) {
+		AIEvent::save(ofs,"createtrain",row);
+	}
 };
 
 class PathStart : public AIEvent {
@@ -93,6 +105,9 @@ class PathStart : public AIEvent {
 		checkLastRow= checkLast;
 	};
 	void handleAI(tt::EventSim<double>* sim);
+	void save(std::ofstream& ofs) {
+		AIEvent::save(ofs,"pathstart",row,checkLastRow);
+	}
 };
 
 class PathRelease : public AIEvent {
@@ -101,6 +116,9 @@ class PathRelease : public AIEvent {
 	  AIEvent(time,train) {
 	};
 	void handleAI(tt::EventSim<double>* sim);
+	void save(std::ofstream& ofs) {
+		AIEvent::save(ofs,"pathrelease");
+	}
 };
 
 class Departure : public AIEvent {
@@ -111,6 +129,9 @@ class Departure : public AIEvent {
 		this->row= row;
 	};
 	void handleAI(tt::EventSim<double>* sim);
+	void save(std::ofstream& ofs) {
+		AIEvent::save(ofs,"departure",row);
+	}
 };
 
 class Stopped : public AIEvent {
@@ -119,6 +140,9 @@ class Stopped : public AIEvent {
 	  AIEvent(time,train) {
 	};
 	void handleAI(tt::EventSim<double>* sim);
+	void save(std::ofstream& ofs) {
+		AIEvent::save(ofs,"stopped");
+	}
 };
 
 class TakeSiding : public AIEvent {
@@ -129,6 +153,9 @@ class TakeSiding : public AIEvent {
 		this->row= row;
 	};
 	void handleAI(tt::EventSim<double>* sim);
+	void save(std::ofstream& ofs) {
+		AIEvent::save(ofs,"takesiding",row);
+	}
 };
 
 class LeaveSiding : public AIEvent {
@@ -139,6 +166,9 @@ class LeaveSiding : public AIEvent {
 		this->row= row;
 	};
 	void handleAI(tt::EventSim<double>* sim);
+	void save(std::ofstream& ofs) {
+		AIEvent::save(ofs,"leavesiding",row);
+	}
 };
 
 class LocalSwitching : public AIEvent {
@@ -149,6 +179,9 @@ class LocalSwitching : public AIEvent {
 		this->row= row;
 	};
 	void handleAI(tt::EventSim<double>* sim);
+	void save(std::ofstream& ofs) {
+		AIEvent::save(ofs,"localswitching",row);
+	}
 };
 
 //	calculates estimated time when train will arrival at station nextRow
@@ -517,6 +550,7 @@ void Stopped::handleAI(tt::EventSim<double>* sim)
 		double t= time + train->getWait(row);
 		if (t < train->getSchedLv(row))
 			t= train->getSchedLv(row);
+		std::cerr<<"arrived "<<time<<" "<<t<<" "<<train->getWait(row)<<"\n";
 		if (train->getWait(row) == 999)
 			sim->schedule(new LocalSwitching(time,train,row));
 		else if (train->path != NULL)
@@ -622,8 +656,8 @@ void LeaveSiding::handleAI(tt::EventSim<double>* sim)
 //	event for restarting train after leaving siding
 void LocalSwitching::handleAI(tt::EventSim<double>* sim)
 {
-//	fprintf(stderr,"localswitching %s at %f\n",
-//	  train->getName().c_str(),time);
+	fprintf(stderr,"localswitching %s at %f\n",
+	  train->getName().c_str(),time);
 	if (train->switcher == NULL) {
 		train->switcher= new Switcher(train->consist);
 		train->consist->modelCouplerSlack= 0;
@@ -780,6 +814,8 @@ double TTOSim::init(bool isClient)
 	dispatcher.ignoreOtherTrains= timeTable->getIgnoreOther();
 	for (TrackMap::iterator i=trackMap.begin(); i!=trackMap.end(); ++i)
 		findStations(i->second);
+	if (saveLoaded)
+		return simTime;
 	double start= 1e10;
 	for (int i=0; i<timeTable->getNumTrains(); i++) {
 		AITrain* t= (AITrain*) timeTable->getTrain(i);
@@ -1291,6 +1327,83 @@ void TTOSim::addToBlockMenu(std::string label, AITrain* train)
 		if (blockMenu[i].first == label)
 			return;
 	blockMenu.push_back(make_pair(label,train));
+}
+
+void TTOSim::save(std::ofstream& ofs)
+{
+	vector<tt::EventPointer<double>> allEvents;
+	getEvents(allEvents);
+	ofs<<" \"events\": [";
+	for (int i=0; i<allEvents.size(); i++) {
+		if (i > 0)
+			ofs<<",";
+		ofs<<"\n";
+		auto event= (AIEvent*) allEvents[i].event;
+		event->save(ofs);
+	}
+	ofs<<"\n ],\n";
+	ofs<<" \"movingtrains\": [";
+	int n= 0;
+	for (auto t: movingTrains) {
+		if (n++ > 0)
+			ofs<<",";
+		ofs<<"\n  \""<<t->getName()<<"\"";
+	}
+	ofs<<"\n ],\n";
+}
+
+void TTOSim::loadSave(vsg::Object* top)
+{
+	saveLoaded= true;
+	for (int i=0; i<timeTable->getNumTrains(); i++) {
+		AITrain* t= (AITrain*) timeTable->getTrain(i);
+		TrainMap::iterator j= trainMap.find(t->getName());
+		if (j == trainMap.end()) {
+			fprintf(stderr,"cannot find train %s\n",
+			  t->getName().c_str());
+			continue;
+		}
+		t->consist= j->second;
+		t->targetSpeed= j->second->targetSpeed;
+		if (t->path != NULL)
+			dispatcher.registerPath(t->consist,t->path);
+	}
+	if (auto obj= top->getObject("events")) {
+		JsonArray events(obj);
+		for (int i=0; i<events.size(); i++) {
+			auto e= events.getObject(i);
+			auto type= e.getString("type");
+			auto trainName= e.getString("train");
+			auto time= e.getDouble("time");
+			auto row= e.getInt("row");
+			auto checkLast= e.getInt("checklast");
+			AITrain* t= (AITrain*) timeTable->findTrain(trainName);
+			if (type == "createtrain")
+				schedule(new CreateTrain(time,t,row));
+			else if (type == "pathstart")
+				schedule(new PathStart(time,t,row,checkLast));
+			else if (type == "pathrelease")
+				schedule(new PathRelease(time,t));
+			else if (type == "departure")
+				schedule(new Departure(time,t,row));
+			else if (type == "stopped")
+				schedule(new Stopped(time,t));
+			else if (type == "takesiding")
+				schedule(new TakeSiding(time,t,row));
+			else if (type == "leavesiding")
+				schedule(new LeaveSiding(time,t,row));
+			else if (type == "localswitching")
+				schedule(new LocalSwitching(time,t,row));
+		}
+	}
+	if (auto obj= top->getObject("movingtrains")) {
+		JsonArray moving(obj);
+		for (int i=0; i<moving.size(); i++) {
+			auto name= moving.getString(i);
+			if (auto t= (AITrain*) timeTable->findTrain(name))
+				movingTrains.insert(t);
+		}
+	}
 }
 
 void AITrain::addToBlockMenu(int row)

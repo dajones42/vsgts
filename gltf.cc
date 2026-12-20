@@ -61,7 +61,7 @@ vsg::ref_ptr<vsg::DescriptorConfigurator> GltfBuilder::createMaterial(
 		}
 		std::cerr<<"create pbr "<<gltfMaterial->name<<" "<<gltfMaterial->alphaMode<<"\n";
 		auto vsgMaterial= createPbrMaterial(gltfMaterial);
-		if (gltfMaterial->alphaMode == "OPAQUE") {
+		if (gltfMaterial->alphaMode == "BLEND") {
 			auto pbrMatValue= vsg::PbrMaterialValue::create();
 			auto& pbrMat= pbrMatValue->value();
 			if (gltfMaterial->pbrMetallicRoughness.baseColorFactor.values.size() == 4) {

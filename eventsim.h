@@ -25,6 +25,7 @@ THE SOFTWARE.
 #define EVENTSIM_H
 
 #include <queue>
+#include <vector>
 
 namespace tt {
 
@@ -68,6 +69,16 @@ template<class T> class EventSim {
 	}
 	T getNextEventTime() {
 		return events.size()>0 ? events.top().event->time : 0;
+	}
+	void getEvents(std::vector<EventPointer<T> >& v) {
+		while (events.size()>0) {
+			auto e= events.top();
+			events.pop();
+			v.push_back(e);
+		}
+		for (auto i: v) {
+			events.push(EventPointer<T>(i.event));
+		}
 	}
 };
 
